@@ -12,6 +12,7 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.actionSystem.toolbarLayout.ToolbarLayoutStrategy
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.project.DumbAwareAction
@@ -47,9 +48,6 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.swing.BorderFactory
 import javax.swing.BoxLayout
 import javax.swing.DefaultListModel
@@ -75,7 +73,6 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
     private enum class View { LIST, DETAIL }
 
     private val service = NotesService.getInstance()
-    private val dateFormat = SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault())
 
     private val cards = JPanel(CardLayout())
     private var view = View.LIST
@@ -87,7 +84,7 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
     private val listRenderer = NoteListCellRenderer()
 
     // Detail view
-    private val indexLabel = JBLabel()
+    private lateinit var detailHeader: NoteDetailHeader
     private val titleField = JBTextField()
     private val contentArea = RuledTextArea()
     private val paperPanel = JPanel(BorderLayout())
@@ -173,11 +170,15 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
     private fun buildDetailCard(): JComponent {
         val card = JPanel(BorderLayout())
 
-        val north = JPanel(BorderLayout())
-        north.border = JBUI.Borders.empty(4, 8)
-        indexLabel.border = JBUI.Borders.emptyLeft(2)
-        north.add(indexLabel, BorderLayout.WEST)
-        north.add(createToolbar("Notes.DetailToolbar").component, BorderLayout.EAST)
+        // Overflowing actions fold into a » menu instead of overlapping the text.
+        val actionsToolbar = createToolbar("Notes.DetailActionsToolbar")
+        actionsToolbar.layoutStrategy = ToolbarLayoutStrategy.AUTOLAYOUT_STRATEGY
+        detailHeader = NoteDetailHeader(
+            navToolbar = createToolbar("Notes.DetailNavToolbar").component,
+            actionsToolbar = actionsToolbar.component,
+            moreToolbar = createToolbar("Notes.DetailMoreToolbar").component,
+        )
+        detailHeader.border = JBUI.Borders.empty(4, 8)
 
         // The find bar sits directly beneath the toolbar and above the paper, and
         // is hidden until the user invokes in-note search (Cmd/Ctrl+F in an open
@@ -191,9 +192,9 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
 
         val northStack = JPanel()
         northStack.layout = BoxLayout(northStack, BoxLayout.Y_AXIS)
-        north.alignmentX = LEFT_ALIGNMENT
+        detailHeader.alignmentX = LEFT_ALIGNMENT
         inNoteSearch.alignmentX = LEFT_ALIGNMENT
-        northStack.add(north)
+        northStack.add(detailHeader)
         northStack.add(inNoteSearch)
         card.add(northStack, BorderLayout.NORTH)
 
@@ -566,10 +567,7 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
         val note = currentNote()
         val total = ordered.size
         val index = if (note == null) 0 else ordered.indexOfFirst { it.id == note.id } + 1
-        val stamp = note?.let { dateFormat.format(Date(it.modifiedAt)) } ?: "No note"
-        val pin = if (note?.pinned == true) "  \uD83D\uDCCC" else ""
-        val star = if (note?.favorite == true) "  \u2605" else ""
-        indexLabel.text = "<html><b>[$index / $total]</b>&nbsp;&nbsp;$stamp$pin$star</html>"
+        detailHeader.update(index, total, note)
     }
 
     private fun applyPaperColor(rgb: Int) {
@@ -619,9 +617,15 @@ class NotesPanel(private val project: Project?) : JPanel(BorderLayout()), UiData
             return
         }
         val note = currentNote() ?: return
-        // No confirmation dialog: the delete is immediately reversible via the
-        // "Undo" action on the notification shown by performDelete().
+        // Flush pending edits so the Undo snapshot includes the latest keystrokes.
         saveAlarm.cancelAllRequests()
+        saveCurrent()
+        if (Messages.showYesNoDialog(
+                project,
+                "Are you sure you want to delete?",
+                "Delete Alert", "Delete", "Cancel", Messages.getWarningIcon()
+            ) != Messages.YES
+        ) return
         ordered = computeOrdered()
         val idx = ordered.indexOfFirst { it.id == note.id }
         val neighbor = ordered.getOrNull(idx + 1) ?: ordered.getOrNull(idx - 1)

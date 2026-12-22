@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.snagar.easynotes</id>
     <name>Easy Notes</name>
-    <version>1.1.2</version>
+    <version>1.1.3</version>
     <vendor email="shubham786nagar@gmail.com" url="https://github.com/NagarShubham">Shubham Nagar</vendor>
 
     <description><![CDATA[
@@ -63,6 +63,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <p><b>1.1.3</b></p>
+        <ul>
+            <li>📐 <b>Looks great at any size</b> &mdash; Easy Notes now adjusts neatly to small and narrow windows, so everything stays clean, tidy, and easy to reach.</li>
+            <li>🕒 <b>Know when you last wrote</b> &mdash; see at a glance when a note was updated, like &ldquo;Today, 10:53 AM&rdquo; or &ldquo;Yesterday, 4:10 PM&rdquo;. Hover over it to see when the note was created and last edited.</li>
+            <li>🛡️ <b>No more accidental deletes</b> &mdash; Easy Notes now asks you to confirm before deleting the note you&rsquo;re working on, so your thoughts stay safe.</li>
+        </ul>
         <p><b>1.1.2</b></p>
         <ul>
             <li>✨ <b>Faster & Smoother</b> &mdash; We’ve polished the experience under the hood. Importing and exporting your notes is now lightning-fast, and the interface stays perfectly fluid, so nothing gets in the way of your thoughts.</li>
@@ -138,16 +144,23 @@
                 description="Pin, star, color, sort, import and export"
                 icon="AllIcons.Actions.More"/>
 
-        <!-- Toolbar shown in the detail (editor) view. -->
-        <group id="Notes.DetailToolbar">
+        <!-- Detail (editor) view toolbar, split so it can shrink by priority in narrow
+             windows: navigation and More are always shown, while the actions group
+             folds its trailing items (List, Search, Delete, New) into a » menu. -->
+        <group id="Notes.DetailNavToolbar">
             <reference ref="Notes.Prev"/>
             <reference ref="Notes.Next"/>
-            <separator/>
+        </group>
+
+        <group id="Notes.DetailActionsToolbar">
             <reference ref="Notes.New"/>
             <reference ref="Notes.Delete"/>
             <separator/>
             <reference ref="Notes.Search"/>
             <reference ref="Notes.List"/>
+        </group>
+
+        <group id="Notes.DetailMoreToolbar">
             <reference ref="Notes.More"/>
         </group>
 
